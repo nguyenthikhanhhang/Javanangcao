@@ -1,0 +1,88 @@
+\chapter{Bài toán và phạm vi}
+\label{ch:baitoan}
+
+Đề tài 01 yêu cầu xây dựng hệ thống quản lý sách, độc giả và phiếu mượn trả cho
+một thư viện khoa, trong đó \emph{nhiều máy khách cùng thao tác trên một máy
+chủ}. Hai việc khó nhất là: (i) hai khách mượn cùng một cuốn chỉ một người được
+mượn; (ii) một luồng nền quét phiếu quá hạn định kỳ và ghi cảnh báo vào nhật ký
+an toàn luồng. Báo cáo này trình bày thiết kế, mã nguồn chạy được và số đo thực
+nghiệm của hệ thống.
+
+\section{Lý do chọn đề tài}
+
+Em chọn Đề 01 vì quản lý thư viện là bài toán quen thuộc với mọi sinh
+viên, nên có thể tập trung vào phần kỹ thuật thay vì phải học nghiệp vụ mới. Đồng
+thời, bài toán chứa đúng một \emph{tình huống tranh chấp kinh điển}: nhiều người
+cùng muốn một tài nguyên có số lượng hữu hạn (một cuốn sách còn một bản). Đây là
+dạng lỗi chỉ xảy ra khi nhiều luồng chạy xen kẽ, khó thấy khi chạy thử bằng tay,
+nhưng gây hậu quả thật (một cuốn sách cho hai người mượn). Chọn đề này buộc nhóm
+phải thiết kế vùng găng, chứng minh nó đúng và đo bằng thí nghiệm.
+
+Đề còn gom đủ bốn mảng của học phần trong một ứng dụng vừa sức: lập trình mạng
+(\code{ServerSocket}, giao thức tự định nghĩa), đa luồng (khoá, bộ lập lịch,
+bể luồng), Collections và Streams (thống kê, sắp xếp nhiều tiêu chí) và Java hiện
+đại (\code{record}, \code{enum}, \code{java.time}). Cuối cùng, kết quả có thể
+\emph{chạy và nhìn thấy được}: mở hai cửa sổ khách, cùng mượn một cuốn và quan sát
+chỉ một người thành công.
+
+\section{Mục tiêu}
+
+\begin{enumerate}[leftmargin=1.6em, itemsep=1pt]
+\item Xây dựng máy chủ TCP đa luồng phục vụ nhiều máy khách thư viện cùng lúc.
+\item Bảo đảm bất biến \emph{số người đang giữ một đầu sách không vượt số bản}
+trong mọi tình huống xen kẽ luồng.
+\item Có luồng nền quét phiếu quá hạn và nhật ký an toàn luồng.
+\item Chứng minh tính đúng bằng kiểm thử tự động và bằng thí nghiệm có số đo,
+kể cả thí nghiệm đối chứng khi bỏ khoá.
+\end{enumerate}
+
+\section{Bố cục báo cáo}
+
+Chương~\ref{ch:thietke} trình bày kiến trúc, sơ đồ lớp, giao thức và luồng xử lý
+lệnh mượn. Chương~\ref{ch:kythuat} nêu từng kỹ thuật bắt buộc kèm đoạn mã và lý
+do chọn. Chương~\ref{ch:thinghiem} báo cáo kiểm thử và ba thí nghiệm. Chương~\ref{ch:phancong}
+nêu phân công và lịch sử phiên bản, Chương~\ref{ch:hanche} nêu hạn chế và hướng
+mở rộng, và phần Kết luận tổng kết kết quả đạt được.
+
+\section{Quy ước nghiệp vụ}
+
+Để đề bài đủ cụ thể, em chọn các quy ước sau và ghi thành hằng số trong mã:
+mỗi lượt mượn có hạn \textbf{14 ngày} (\code{ThuVien.SO\_NGAY\_MUON}); phí trễ
+\textbf{2.000 đồng mỗi ngày} (\code{PhieuMuon.PHI\_MOT\_NGAY}); một đầu sách có
+nhiều bản (\code{soBan}), một độc giả không được giữ hai bản của cùng một đầu
+sách. Ngày của thư viện lấy từ \code{LocalDate.now()} cộng một độ lệch có thể
+tua bằng lệnh \code{TUA} để kiểm thử quá hạn mà không phải chờ.
+
+\section{Chức năng bắt buộc đã làm và chưa làm}
+
+\begin{table}[!htbp]
+\centering
+\caption{Đối chiếu chức năng của đề với kết quả.}
+\label{tab:chucnang}
+\small
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{4.6cm} c@{}}
+\toprule
+\rowcolor{gray100}\bfseries\color{daunavy}Yêu cầu của đề & \bfseries\color{daunavy}Nơi hiện thực & \bfseries\color{daumaroon}Tình trạng \\
+\midrule
+Máy chủ TCP, ít nhất hai khách tra cứu và mượn đồng thời & \code{MayChu}, \code{GiaoThuc} & Đã làm \\
+Hai khách mượn cùng một cuốn thì chỉ một người được & \code{ThuVien.muon}, khoá theo sách & Đã làm \\
+Luồng nền quét phiếu quá hạn, ghi nhật ký an toàn luồng & \code{quetQuaHan}, \code{NhatKy} & Đã làm \\
+Thêm và tìm sách theo nhiều tiêu chí & \code{TieuChi}, lệnh \code{TIM}, \code{THEM} & Đã làm \\
+Mượn, trả, hạn trả, phí trễ & \code{PhieuMuon}, \code{muon}, \code{tra} & Đã làm \\
+Thống kê sách mượn nhiều nhất, độc giả quá hạn bằng Streams & \code{topMuon}, \code{docGiaQuaHan} & Đã làm \\
+Lưu và nạp CSV & \code{ThuVien.luu}, \code{nap} & Đã làm \\
+\midrule
+Mở rộng: đặt trước bằng Queue chờ, tự báo khi sách về & \code{datTruoc}, lệnh \code{DATTRUOC} & Một phần \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Phần mở rộng chỉ làm \emph{một phần}: độc giả xếp hàng chờ được và khi sách về,
+hệ thống ghi một dòng \code{[THONGBAO]} vào nhật ký. Hệ thống \textbf{chưa giữ
+chỗ} cho người đứng đầu hàng; người khác vẫn có thể mượn trước họ.
+
+\section{Ngoài phạm vi}
+
+Không có giao diện đồ hoạ (đề không tính điểm giao diện), không xác thực độc
+giả (mã độc giả được tin cậy), không dùng cơ sở dữ liệu. Mã nguồn chỉ dùng thư
+viện chuẩn của JDK 17 trở lên.

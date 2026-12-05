@@ -1,0 +1,164 @@
+\chapter{Thiết kế}
+\label{ch:thietke}
+
+\section{Kiến trúc client-server}
+
+Hệ thống gồm một tiến trình máy chủ và nhiều máy khách dòng lệnh. Máy chủ có ba
+loại luồng: một luồng nhận kết nối (\code{ServerSocket.accept}), một bể luồng cố
+định 100 luồng phục vụ (mỗi kết nối chiếm một luồng cho đến khi khách ngắt) và
+một luồng nền của \code{ScheduledExecutorService} chạy hai việc định kỳ: quét
+phiếu quá hạn và lưu CSV. Hình~\ref{fig:kientruc} cho thấy dòng đi của một yêu
+cầu.
+
+\begin{figure}[!htbp]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[>=Stealth]
+  \node[objbox] (k1) at (0,1.0) {Máy khách 1};
+  \node[objbox] (k2) at (0,0) {Máy khách 2};
+  \node[objbox] (k3) at (0,-1.0) {Máy khách $n$};
+  \node[clsbox] (acc) at (3.2,0) {Luồng nhận\\\code{accept()}};
+  \node[clsbox] (bo) at (6.4,0) {Bể 100 luồng\\\code{phucVu(Socket)}};
+  \node[clsbox] (gt) at (9.7,0) {\code{GiaoThuc}\\phân tích lệnh};
+  \node[clsbox] (tv) at (12.9,0) {\code{ThuVien}\\khoá theo sách};
+  \node[clsbox] (nen) at (12.9,2.4) {Luồng nền\\\code{ScheduledExecutor}};
+  \node[clsbox] (nk) at (12.9,-2.4) {\code{NhatKy}\\\code{synchronized}};
+  \node[membox] (csv) at (9.4,-2.4) {\code{sach.csv, docgia.csv,}\\\code{phieu.csv}};
+  \foreach \k in {k1,k2,k3} \draw[flowarr] (\k) -- (acc);
+  \draw[flowarr] (acc) -- (bo);
+  \draw[flowarr] (bo) -- node[below, font=\scriptsize]{lệnh} (gt);
+  \draw[flowarr] (gt) -- (tv);
+  \draw[flowarr] (tv) -- (nk);
+  \draw[flowarr] (nen) -- node[right, font=\scriptsize]{\code{quetQuaHan}, \code{luu}} (tv);
+  \draw[flowarr, dashed] (tv.south west) -- node[above, sloped, font=\scriptsize]{\code{luu/nap}} (csv.north east);
+\end{tikzpicture}}
+\caption{Luồng xử lý của máy chủ thư viện.}
+\label{fig:kientruc}
+\end{figure}
+
+\section{Sơ đồ lớp}
+
+Mã nguồn chia bốn gói: \code{model} (dữ liệu bất biến hoặc gần bất biến),
+\code{core} (nghiệp vụ và đồng bộ), \code{mang} (giao thức và socket),
+\code{kiemthu} (kiểm thử và thí nghiệm). Lớp \code{ThuVien} là trung tâm; lớp
+\code{GiaoThuc} tách việc đọc lệnh khỏi socket để kiểm thử được mà không cần
+mạng (Hình~\ref{fig:lop}).
+
+\begin{figure}[!htbp]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[>=Stealth]
+  % model
+  \node[membox, minimum width=2.9cm] (sach) at (0,6) {\textbf{record Sach}\\ma, tieuDe, tacGia,\\theLoai, namXb, soBan};
+  \node[membox, minimum width=2.3cm] (dg) at (3.7,6) {\textbf{record DocGia}\\ma, ten};
+  \node[membox, minimum width=3.4cm] (pm) at (7.6,6) {\textbf{PhieuMuon}\\hanTra, ngayTra\\\code{synchronized} trên phiếu};
+  \node[membox, minimum width=3.3cm] (en) at (11.9,6) {\textbf{enum TheLoai}\\\textbf{enum TrangThaiPhieu}\\DANG\_MUON, QUA\_HAN, DA\_TRA};
+  % core
+  \node[membox, minimum width=2.7cm] (tc) at (0,3) {\textbf{record TieuChi}\\\code{viTu()}: Predicate};
+  \node[clsbox, minimum width=5.0cm] (tv) at (5.6,3) {\textbf{ThuVien}\\muon, tra, datTruoc, tim\\topMuon, docGiaQuaHan\\quetQuaHan, luu, nap};
+  \node[membox, minimum width=2.4cm] (nk) at (10.0,3) {\textbf{NhatKy}\\ghi, ganNhat};
+  \node[membox, minimum width=3.2cm] (ex) at (13.3,3) {\textbf{ThuVienException}\\\code{enum Ma}: 8 mã lỗi};
+  % mang
+  \node[membox, minimum width=2.3cm] (mk) at (0,0) {\textbf{MayKhach}\\console};
+  \node[clsbox, minimum width=3.2cm] (mc) at (4.0,0) {\textbf{MayChu}\\accept, bể luồng,\\lập lịch};
+  \node[clsbox, minimum width=3.0cm] (gt) at (8.4,0) {\textbf{GiaoThuc}\\\code{xuLy(String)}};
+  \node[membox, minimum width=2.0cm] (mn) at (12.0,0) {\textbf{Main}};
+  \begin{scope}[on background layer]
+    \node[draw=gray500, dashed, fill=gray100, rounded corners, fit=(sach)(dg)(pm)(en), inner sep=7pt, label={[font=\scriptsize\sffamily, text=gray500]north west:gói model}] {};
+    \node[draw=gray500, dashed, fill=gray100, rounded corners, fit=(tc)(tv)(nk)(ex), inner sep=7pt, label={[font=\scriptsize\sffamily, text=gray500]north west:gói core}] {};
+    \node[draw=gray500, dashed, fill=gray100, rounded corners, fit=(mk)(mc)(gt)(mn), inner sep=7pt, label={[font=\scriptsize\sffamily, text=gray500]north west:gói mang}] {};
+  \end{scope}
+  \draw[flowarr] (tv.north) -- node[right, font=\scriptsize]{quản lý} (5.6,5.2);
+  \draw[flowarr] (tv) -- (tc);
+  \draw[flowarr] (tv) -- (nk);
+  \draw[flowarr, dashed] (nk) -- node[above, font=\scriptsize]{lỗi} (ex);
+  \draw[flowarr] (gt) -- (tv);
+  \draw[flowarr] (mc) -- (gt);
+  \draw[flowarr] (mn) -- (gt);
+  \draw[flowarr, dashed] (mk) -- node[above, font=\scriptsize]{TCP} (mc);
+\end{tikzpicture}}
+\caption{Các lớp chính (nét liền: sử dụng; nét đứt: truyền qua mạng hoặc báo lỗi). \code{CsvUtil} là lớp tiện ích riêng của gói \code{core}, không vẽ.}
+\label{fig:lop}
+\end{figure}
+
+\section{Giao thức văn bản}
+
+Mỗi yêu cầu là một dòng văn bản UTF-8. Phản hồi có hai dạng: \code{OK n}
+theo sau là $n$ dòng dữ liệu, hoặc một dòng \code{ERR MA thông-điệp}. Lỗi
+nghiệp vụ không làm đứt kết nối; khách dùng tiếp được. Trường trong một dòng dữ
+liệu cách nhau bằng \code{|}.
+
+\begin{table}[!htbp]
+\centering
+\caption{Bảng lệnh giao thức.}
+\label{tab:lenh}
+\footnotesize
+\begin{tabularx}{\textwidth}{@{}>{\ttfamily\color{daumaroon}\raggedright\arraybackslash}p{4.6cm} X@{}}
+\toprule
+\rowcolor{gray100}\bfseries\color{daunavy}Lệnh & \bfseries\color{daunavy}Ý nghĩa và phản hồi \\
+\midrule
+TIM [tieude=..;tacgia=..; theloai=..;tu=..;den=..] & Tìm sách, không phân biệt dấu; mỗi dòng \code{ma|tiêu đề|tác giả|thể loại|năm|còn/tổng} \\
+MUON <maDG> <maSach> & Tạo phiếu; lỗi \code{HET\_SACH}, \code{DANG\_MUON}, \code{KHONG\_CO\_SACH}, \code{KHONG\_CO\_DOC\_GIA} \\
+TRA <maDG> <maSach> & Đóng phiếu, in phí trễ; lỗi \code{KHONG\_CO\_PHIEU} \\
+PHIEU <maDG> & Các phiếu đang mượn của một độc giả \\
+DATTRUOC <maDG> <maSach> & Xếp hàng chờ sách đã hết; trả vị trí trong hàng \\
+TOP <n> & $n$ sách mượn nhiều nhất \\
+QUAHAN & Độc giả đang quá hạn: số sách, tổng phí \\
+THEM ma|tieude|tacgia|\allowbreak theloai|nam|soban & Thêm đầu sách \\
+THEMDG ma|ten & Thêm độc giả \\
+TUA <n>, NGAY & Tua đồng hồ thư viện $n$ ngày (kiểm thử); xem ngày hiện tại \\
+NHATKY <n>, HELP, QUIT & $n$ dòng nhật ký cuối; danh sách lệnh; ngắt kết nối \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Luồng xử lý lệnh mượn sách}
+
+Lệnh \code{MUON} là đường đi quan trọng nhất vì chứa vùng găng. Hình~\ref{fig:luongmuon}
+cho thấy các bước và chỗ trả lỗi. Hai kiểm tra \code{HET\_SACH} và \code{DANG\_MUON}
+nằm \emph{bên trong} vùng khoá của sách; kiểm tra tồn tại nằm ngoài vì chỉ đọc
+\code{Map} an toàn luồng. Khoá được nhả ở mọi nhánh, kể cả khi ném ngoại lệ, nhờ
+khối \code{synchronized}.
+
+\begin{figure}[!htbp]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[>=Stealth]
+  \node[objbox] (n1) at (0,0) {Nhận\\\code{MUON dg sach}};
+  \node[clsbox] (n2) at (3.7,0) {Kiểm tra độc giả\\và sách tồn tại};
+  \node[clsbox] (n3) at (7.4,0) {Lấy khoá sách\\\code{synchronized}};
+  \node[clsbox] (n4) at (11.1,0) {\code{conLai > 0}?};
+  \node[clsbox] (n5) at (11.1,-2.3) {Đã mượn\\cuốn này?};
+  \node[clsbox] (n6) at (7.4,-2.3) {Tạo phiếu, \code{conLai}$-1$,\\thêm vào danh sách};
+  \node[clsbox] (n7) at (3.7,-2.3) {Ghi nhật ký,\\nhả khoá};
+  \node[objbox] (n8) at (0,-2.3) {Trả \code{OK}\\+ phiếu};
+  \node[membox] (e1) at (3.7,1.8) {\code{ERR KHONG\_CO\_*}};
+  \node[membox] (e2) at (14.9,0) {\code{ERR HET\_SACH}};
+  \node[membox] (e3) at (14.9,-2.3) {\code{ERR DANG\_MUON}};
+  \draw[flowarr] (n1) -- (n2);
+  \draw[flowarr] (n2) -- node[above, font=\scriptsize]{có} (n3);
+  \draw[flowarr] (n3) -- (n4);
+  \draw[flowarr] (n4) -- node[right, font=\scriptsize]{có} (n5);
+  \draw[flowarr] (n5) -- node[above, font=\scriptsize]{chưa} (n6);
+  \draw[flowarr] (n6) -- (n7);
+  \draw[flowarr] (n7) -- (n8);
+  \draw[flowarr, dashed] (n2) -- node[right, font=\scriptsize]{không} (e1);
+  \draw[flowarr, dashed] (n4) -- node[above, font=\scriptsize]{không} (e2);
+  \draw[flowarr, dashed] (n5) -- node[above, font=\scriptsize]{rồi} (e3);
+\end{tikzpicture}}
+\caption{Các bước của lệnh \code{MUON} và chỗ trả lỗi.}
+\label{fig:luongmuon}
+\end{figure}
+
+Lệnh \code{TRA} đối xứng: lấy cùng khoá sách, tìm phiếu đang mở theo khoá
+\code{độc giả|sách}, đóng phiếu, tăng \code{conLai}, rồi nếu hàng chờ không rỗng
+thì lấy người đầu hàng và ghi dòng \code{[THONGBAO]}. Vì \code{MUON} và \code{TRA}
+cùng một khoá sách nên không thể xen vào nhau trên cùng một đầu sách.
+
+\section{Dữ liệu lưu trữ}
+
+Ba tệp CSV trong thư mục dữ liệu: \code{sach.csv}, \code{docgia.csv},
+\code{phieu.csv}. Trường có dấu phẩy hoặc dấu nháy kép được bọc nháy kép
+(\code{CsvUtil}). Khi ghi, hệ thống ghi ra tệp \code{.tmp} rồi đổi tên, để mất
+điện giữa chừng không để lại tệp hỏng. Khi nạp, tồn kho \code{conLai} được tính
+lại từ số bản trừ số phiếu chưa trả, nên không phải lưu thêm.

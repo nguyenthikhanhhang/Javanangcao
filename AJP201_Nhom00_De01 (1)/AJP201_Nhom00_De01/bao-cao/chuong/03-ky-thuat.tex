@@ -1,0 +1,148 @@
+\chapter{Kỹ thuật và lý do chọn}
+\label{ch:kythuat}
+
+Mỗi mục dưới đây nêu đoạn mã thật trích từ mã nguồn, vị trí và lý do chọn.
+
+\section{Đồng thời và đồng bộ}
+
+\subsection{\code{synchronized} trên phiếu mượn và khoá theo sách}
+
+Điểm tranh chấp thật sự là chuỗi \emph{đọc số bản còn $\to$ kiểm tra $\to$ trừ
+một}. Nếu hai luồng cùng đọc \code{conLai = 1} trước khi một trong hai ghi lại
+thì cả hai mượn được: sách bị cho mượn vượt số bản. Em khoá \textbf{theo mã
+sách} chứ không khoá cả \code{ThuVien}, để hai khách mượn hai cuốn khác nhau
+không chờ nhau.
+
+\begin{lstlisting}
+private <T> T trongKhoa(String maSach, ThaoTac<T> viec) throws ThuVienException {
+    if (!dongBo) return viec.chay();   // negative-control mode only
+    Object khoa = khoaSach.computeIfAbsent(maSach, k -> new Object());
+    synchronized (khoa) { return viec.chay(); }
+}
+// inside muon(): one critical section (dup-loan check omitted)
+int con = conLai.get(maSach);
+if (con <= 0) throw new ThuVienException(HET_SACH, ...);
+dangMuon.put(khoa(maDocGia, maSach), p);
+conLai.put(maSach, con - 1);
+synchronized (phieu) { phieu.add(p); }
+\end{lstlisting}
+
+Thứ tự khoá luôn là \emph{khoá sách $\to$ danh sách phiếu $\to$ phiếu}, không
+đường nào lấy ngược, nên không thể khoá chết. Chính phiếu cũng là một monitor:
+\code{PhieuMuon.datNgayTra} là \code{synchronized} nên một phiếu không thể bị
+đóng hai lần dù có hai yêu cầu \code{TRA} chồng nhau.
+
+\subsection{\code{ScheduledExecutorService} cho luồng quét quá hạn}
+
+\begin{lstlisting}
+nen.scheduleAtFixedRate(this::quetAnToan, chuKyQuetMs,
+                        chuKyQuetMs, TimeUnit.MILLISECONDS);
+private void quetAnToan() {
+    try { tv.quetQuaHan(); }
+    catch (RuntimeException e) { nhatKy.ghi("LOI", "quet qua han: " + e); }
+}
+\end{lstlisting}
+
+Dùng bộ lập lịch thay vì vòng \code{while} với \code{Thread.sleep} vì nó quản
+lý chu kỳ chính xác hơn và tắt gọn bằng \code{shutdownNow}. Phải bắt ngoại lệ
+trong tác vụ: theo tài liệu của \code{scheduleAtFixedRate}, một lần ném ngoại lệ
+sẽ \emph{huỷ im lặng} mọi lần chạy sau. Để một phiếu chỉ cảnh báo một lần,
+\code{quetQuaHan} dùng \code{Set} an toàn luồng \code{daCanhBao.add(ma)}, vì
+\code{add} trả \code{false} khi đã có.
+
+\subsection{\code{ServerSocket} đa luồng và \code{try-with-resources}}
+
+\begin{lstlisting}
+Socket s = ss.accept();
+bo.execute(() -> phucVu(s));          // fixed pool of 100 handler threads
+private void phucVu(Socket s) {
+    try (s; BufferedReader vao = ...; PrintWriter ra = ...) {
+        String dong;
+        while ((dong = vao.readLine()) != null) gui(ra, traLoi(dong));
+    } catch (IOException e) { /* client vanished, resources already closed */ }
+}
+\end{lstlisting}
+
+Mỗi kết nối một luồng là mô hình đơn giản nhất mà vẫn đúng với quy mô lớp học;
+bể luồng cố định giới hạn số luồng thay vì sinh luồng không giới hạn. Khai báo
+\code{socket}, \code{reader}, \code{writer} trong \code{try-with-resources}
+bảo đảm đóng cả khi khách đột ngột ngắt.
+
+\section{Dữ liệu, Collections và Streams}
+
+\subsection{\code{Map} theo mã sách và \code{List} phiếu}
+
+\begin{lstlisting}
+private final Map<String, Sach> sach = new ConcurrentHashMap<>();
+private final Map<String, Integer> conLai = new ConcurrentHashMap<>();
+private final Map<String, PhieuMuon> dangMuon = new ConcurrentHashMap<>();
+// key of dangMuon: docGia|sach
+private final List<PhieuMuon> phieu = new ArrayList<>(); // guarded by itself
+\end{lstlisting}
+
+Tra sách theo mã là $O(1)$ trên \code{Map}. Phiếu giữ \emph{hai cấu trúc}:
+\code{List} lưu toàn bộ lịch sử (cần cho thống kê), còn \code{Map dangMuon}
+khoá theo cặp \code{độc giả|sách} để kiểm tra ``đang mượn'' trong $O(1)$ thay vì
+quét lịch sử ngày càng dài. \code{ArrayList} không an toàn luồng nên mọi truy
+cập đều trong \code{synchronized (phieu)}; thống kê lấy bản sao rồi xử lý ngoài
+khoá để không chặn khách đang mượn.
+
+\subsection{\code{Comparator}, \code{groupingBy} và \code{record}}
+
+\begin{lstlisting}
+public record Sach(String ma, String tieuDe, String tacGia,
+                   TheLoai theLoai, int namXb, int soBan) {
+    public Sach { if (soBan < 1) throw new IllegalArgumentException("soBan >= 1"); }
+}
+.sorted(Comparator.comparing(Sach::tieuDe, String.CASE_INSENSITIVE_ORDER)
+                  .thenComparing(Sach::ma))
+Map<String, Long> dem = chupLichSu().stream()
+    .collect(Collectors.groupingBy(PhieuMuon::maSach, Collectors.counting()));
+return dem.entrySet().stream()
+    .sorted(Map.Entry.<String, Long>comparingByValue().reversed()
+            .thenComparing(Map.Entry.comparingByKey()))
+    .limit(n).map(...).toList();
+\end{lstlisting}
+
+\code{record} hợp với \code{Sach}, \code{DocGia}, \code{TieuChi} vì là dữ liệu
+bất biến, chia sẻ giữa các luồng không cần khoá, lại được sinh sẵn
+\code{equals}/\code{hashCode}. \code{PhieuMuon} \emph{không} là record vì có
+một trường đổi theo thời gian (ngày trả). \code{thenComparing} bảo đảm thứ tự
+xác định khi hai sách cùng số lượt, nhờ vậy kết quả \code{TOP} lặp lại được và
+kiểm thử được. \code{docGiaQuaHan} cũng dùng \code{groupingBy(maDocGia)} rồi
+cộng phí bằng \code{mapToLong(...).sum()}.
+
+\subsection{\code{java.time}}
+
+\begin{lstlisting}
+public LocalDate homNay() { return LocalDate.now().plusDays(tuaNgay.get()); }
+public synchronized long soNgayTre(LocalDate homNay) {
+    LocalDate moc = ngayTra != null ? ngayTra : homNay;
+    return Math.max(0, ChronoUnit.DAYS.between(hanTra, moc));
+}
+\end{lstlisting}
+
+\code{LocalDate} bất biến và có phép tính ngày sẵn, tránh lỗi của
+\code{Date}/\code{Calendar}. Độ lệch \code{tuaNgay} là \code{AtomicInteger} để
+lệnh \code{TUA} từ một khách thấy được ngay ở mọi luồng khác.
+
+\section{Các kỹ thuật bổ sung}
+
+\begin{table}[!htbp]
+\centering
+\caption{Kỹ thuật chương 6 và vị trí dùng.}
+\label{tab:bosung}
+\small
+\begin{tabularx}{\textwidth}{@{}l X@{}}
+\toprule
+\rowcolor{gray100}\bfseries\color{daunavy}Kỹ thuật & \bfseries\color{daunavy}Vị trí \\
+\midrule
+\code{enum} có dữ liệu & \code{TheLoai} (nhãn hiển thị), \code{TrangThaiPhieu} (trạng thái suy ra từ ngày, không lưu) \\
+Ngoại lệ tự định nghĩa & \code{ThuVienException} kèm \code{enum Ma}; máy chủ đổi thành dòng \code{ERR} \\
+\code{switch} biểu thức & \code{GiaoThuc.xuLy} chọn lệnh, trả danh sách dòng \\
+\code{Optional} & \code{timSach}, \code{timDocGia}, \code{orElseThrow} ở \code{tra} \\
+Text block & \code{GiaoThuc.TRO\_GIUP} (lệnh \code{HELP}) \\
+Interface hàm & \code{ThaoTac<T>} nhận thân miền găng, ném được \code{ThuVienException} \\
+\bottomrule
+\end{tabularx}
+\end{table}

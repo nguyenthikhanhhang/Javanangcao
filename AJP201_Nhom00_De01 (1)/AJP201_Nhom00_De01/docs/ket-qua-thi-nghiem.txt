@@ -1,0 +1,25 @@
+Máy đo: 1 luồng phần cứng, OpenJDK 64-Bit Server VM 21.0.12.1
+
+TN1: 64 luồng cùng mượn một cuốn, 2000 vòng mỗi cấu hình
+Cau hinh	soBan	vong_vuot_ban	tong_ban_vuot	thoi_gian_ms
+khong khoa	1	5/2000	68	2643
+khong khoa	5	1/2000	3	2016
+co khoa	1	0/2000	0	1320
+co khoa	5	0/2000	0	871
+
+TN2: 50 máy khách TCP cùng gửi MUON một cuốn 1 bản, 300 vòng
+Số vòng có đúng 1 OK và 49 ERR HET_SACH: 300/300
+Phản hồi bất thường: 0
+Tổng phiếu đã tạo: 300
+
+TN3: thông lượng theo số máy khách, mỗi mức chạy 3000 ms
+Hon hop: 60% TIM, 20% cap MUON+TRA, 10% TOP 5, 10% PHIEU
+khach	yeu_cau	req_moi_giay	tb_ms	p95_ms
+1	17200	5733	0.170	0.36
+2	38418	12806	0.155	0.33
+4	55236	18412	0.216	0.68
+8	68036	22679	0.352	1.36
+16	66498	22166	0.719	2.94
+32	64381	21460	1.482	5.97
+64	63658	21219	2.984	12.99
+

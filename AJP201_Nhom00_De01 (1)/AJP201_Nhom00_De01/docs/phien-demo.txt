@@ -1,0 +1,37 @@
+Đã kết nối localhost:5055. Gõ HELP để xem lệnh, QUIT để thoát.
+OK 3
+S24|Java, Streams và lập trình hàm|Trần Minh An|CNTT|2024|2/2
+S01|Lập trình Java cơ bản|Trần Minh An|CNTT|2019|3/3
+S02|Lập trình Java nâng cao|Lê Hoài Bắc|CNTT|2022|2/2
+OK 1
+S05|Cơ sở dữ liệu|Võ Thị Hà|CNTT|2017|3/3
+OK 1
+P1|S02|DG01|2026-11-16|2026-11-30|đang mượn|phi 0
+OK 1
+P2|S02|DG02|2026-11-16|2026-11-30|đang mượn|phi 0
+ERR HET_SACH sách S02 đã hết bản
+OK 1
+vi tri 1
+OK 1
+P3|S09|DG04|2026-11-16|2026-11-30|đang mượn|phi 0
+OK 1
+P1|S02|DG01|2026-11-16|2026-11-30|đang mượn|phi 0
+OK 1
+2026-12-06
+OK 3
+DG01|Nguyễn Hoàng Anh|1|12000
+DG02|Trần Thị Bích|1|12000
+DG04|Phạm Ngọc Diệp|1|12000
+OK 1
+P1|S02|DG01|2026-11-16|2026-11-30|đã trả|phi 12000
+OK 2
+S02|Lập trình Java nâng cao|2
+S09|Giải tích 1|1
+OK 6
+2026-11-16 10:41:20 [MUON] P3 DG04 mượn S09
+2026-11-16 10:41:20 [CANHBAO] P1 quá hạn 6 ngày: DG01 chưa trả S02
+2026-11-16 10:41:20 [CANHBAO] P2 quá hạn 6 ngày: DG02 chưa trả S02
+2026-11-16 10:41:20 [CANHBAO] P3 quá hạn 6 ngày: DG04 chưa trả S09
+2026-11-16 10:41:22 [TRA] P1 DG01 trả S02, phí 12000
+2026-11-16 10:41:22 [THONGBAO] báo DG03: sách S02 đã có lại
+OK 0

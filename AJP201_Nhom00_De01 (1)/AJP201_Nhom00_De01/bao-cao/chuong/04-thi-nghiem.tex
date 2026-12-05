@@ -1,0 +1,135 @@
+\chapter{Thí nghiệm và chạy thử}
+\label{ch:thinghiem}
+
+Mọi số liệu dưới đây do chương trình \code{ThiNghiem} trong mã nguồn sinh ra (lưu ở
+\code{docs/ket-qua-thi-nghiem.txt}), chạy trên máy có \textbf{một luồng phần
+cứng} (\code{availableProcessors() = 1}), OpenJDK 21. Máy khách và máy chủ chạy
+chung máy qua \code{localhost}. Máy chỉ một lõi nên các luồng chỉ xen kẽ chứ không
+chạy song song thật; số liệu về thông lượng vì vậy \emph{không} đại diện cho
+máy nhiều lõi, và tỷ lệ gặp lỗi tranh chấp ở TN1 nhiều khả năng còn cao hơn
+trên máy nhiều lõi.
+
+\section{Kiểm thử tự động}
+
+Bộ kiểm thử \code{KiemThu} (không cần JUnit) gồm 26 phép kiểm, kết quả
+\textbf{26 đạt, 0 hỏng}: tìm không dấu, lọc thể loại và năm; mượn, trả, từ chối
+mượn trùng và hết bản; phí trễ 6 ngày bằng 12.000 đồng; \code{TOP} và
+\code{QUAHAN} trên dữ liệu có đáp án biết trước; lưu rồi nạp CSV với tiêu đề có
+dấu phẩy và dấu nháy; máy chủ TCP thật; và luồng nền chỉ cảnh báo một lần cho
+mỗi phiếu dù quét nhiều lượt.
+
+\section{TN1: có khoá và không khoá theo sách}
+
+64 luồng chờ ở một rào chắn rồi cùng gọi \code{muon} lên một cuốn; lặp 2000 vòng
+mỗi cấu hình, mỗi vòng dùng thư viện mới. Cấu hình ``không khoá'' tắt
+\code{synchronized} theo sách (cờ \code{dongBo=false}) để làm \emph{đối chứng}.
+Vòng bị tính là sai khi số người mượn được lớn hơn số bản.
+
+\begin{table}[!htbp]
+\centering
+\caption{Số vòng mượn vượt số bản (64 luồng, 2000 vòng).}
+\label{tab:tn1}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}l c c c}
+\toprule
+\rowcolor{gray100}\bfseries\color{daunavy}Cấu hình & \bfseries\color{daunavy}Số bản & \bfseries\color{daumaroon}Vòng sai & \bfseries\color{daumaroon}Bản mượn vượt \\
+\midrule
+Không khoá & 1 & 5/2000 & 68 \\
+Không khoá & 5 & 1/2000 & 3 \\
+Có khoá theo sách & 1 & \textbf{0/2000} & \textbf{0} \\
+Có khoá theo sách & 5 & \textbf{0/2000} & \textbf{0} \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+Không khoá thì lỗi xuất hiện: có vòng cho 14 người mượn một cuốn chỉ có một
+bản. Lỗi \emph{hiếm} (0,25\% số vòng) vì cửa sổ tranh chấp rất hẹp, và đó là điều
+nguy hiểm: kiểm thử một lần thấy đúng không chứng minh được chương trình đúng.
+Kết quả không khoá đổi theo từng lần chạy; kết quả có khoá luôn bằng 0. Bảng
+này chỉ nói về \emph{đúng}, không so thời gian chạy vì hai cấu hình khác nhau
+cả về số ngoại lệ phát sinh.
+
+\section{TN2: 50 máy khách TCP cùng mượn một cuốn}
+
+Mỗi vòng, một khách thêm sách \code{B}$_v$ có đúng 1 bản bằng lệnh \code{THEM},
+rồi cả 50 khách (50 kết nối TCP thật, 50 độc giả khác nhau) đồng loạt gửi
+\code{MUON}. Lặp 300 vòng. Kết quả: \textbf{300/300 vòng} có đúng một phản hồi
+\code{OK} và 49 phản hồi \code{ERR HET\_SACH}; không có phản hồi bất thường nào;
+tổng số phiếu tạo ra bằng đúng 300. Thí nghiệm chứng tỏ cả chuỗi
+socket $\to$ \code{GiaoThuc} $\to$ \code{ThuVien} giữ được bất biến ``mỗi bản
+chỉ một người giữ'' dưới tải đồng thời.
+
+\section{TN3: thông lượng theo số máy khách}
+
+Mỗi khách giữ một kết nối, gửi liên tiếp 3 giây theo tỷ lệ 60\% \code{TIM}, 20\%
+một cặp \code{MUON}+\code{TRA}, 10\% \code{TOP 5}, 10\% \code{PHIEU}. Thư viện có
+40 đầu sách, mỗi sách rất nhiều bản để mượn không bị từ chối vì hết sách.
+
+\begin{table}[!htbp]
+\centering
+\caption{Thông lượng và độ trễ theo số khách (mỗi yêu cầu chờ phản hồi mới gửi tiếp).}
+\label{tab:tn3}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}r r r r r}
+\toprule
+\rowcolor{gray100}\bfseries\color{daunavy}Số khách & \bfseries\color{daunavy}Yêu cầu & \bfseries\color{daumaroon}Yêu cầu/giây & \bfseries\color{daumaroon}TB (ms) & \bfseries\color{daumaroon}P95 (ms) \\
+\midrule
+1  & 17\,200 & 5\,733  & 0,170 & 0,36 \\
+2  & 38\,418 & 12\,806 & 0,155 & 0,33 \\
+4  & 55\,236 & 18\,412 & 0,216 & 0,68 \\
+8  & 68\,036 & 22\,679 & 0,352 & 1,36 \\
+16 & 66\,498 & 22\,166 & 0,719 & 2,94 \\
+32 & 64\,381 & 21\,460 & 1,482 & 5,97 \\
+64 & 63\,658 & 21\,219 & 2,984 & 12,99 \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[ybar, width=0.8\textwidth, height=5.2cm, bar width=12pt,
+  symbolic x coords={1,2,4,8,16,32,64}, xtick=data,
+  xlabel={Số máy khách}, ylabel={Yêu cầu/giây}, ymin=0, ymax=26000,
+  ytick={0,5000,10000,15000,20000,25000}, scaled y ticks=false,
+  yticklabel style={/pgf/number format/fixed, /pgf/number format/1000 sep={\,}},
+  nodes near coords, nodes near coords style={font=\tiny, /pgf/number format/fixed, /pgf/number format/1000 sep={\,}},
+  every axis label/.style={font=\footnotesize}, tick label style={font=\footnotesize}]
+\addplot[fill=daumaroon!85, draw=daumaroon] coordinates {(1,5733) (2,12806) (4,18412) (8,22679) (16,22166) (32,21460) (64,21219)};
+\end{axis}
+\end{tikzpicture}
+\caption{Thông lượng theo số máy khách (số liệu Bảng~\ref{tab:tn3}).}
+\label{fig:tn3}
+\end{figure}
+
+Thông lượng tăng gần tuyến tính đến 4 khách rồi đi ngang quanh 22\,000 yêu
+cầu/giây từ 8 khách; sau đó độ trễ trung bình tăng gần tỷ lệ với số khách (0,35
+ms $\to$ 2,98 ms khi khách tăng 8 lần). Dạng đường cong này khớp với việc tài
+nguyên chung (ở đây là một lõi CPU dùng cho cả máy khách lẫn máy chủ) đã bão
+hoà, nên thêm khách chỉ làm xếp hàng dài ra. Em \emph{chưa} phân tích chi tiết
+(profile) để tách phần của CPU với phần của khoá nhật ký, nên không khẳng định
+nút cổ chai cụ thể.
+
+\section{Một phiên chạy thử}
+
+Phiên dưới đây chạy bằng \code{java -jar} thật; chu kỳ quét đặt 1 giây để thấy
+kết quả ngay (mặc định 60 giây). Dữ liệu mẫu có 24 sách, 12 độc giả.
+
+\begin{lstlisting}[language={}, basicstyle=\ttfamily\scriptsize\color{daunavy}]
+> TIM tieude=co so;theloai=cntt            OK 1  S05|Cơ sở dữ liệu|Võ Thị Hà|CNTT|2017|3/3
+> MUON DG01 S02                            OK 1  P1|S02|DG01|2026-11-16|2026-11-30|đang mượn|phi 0
+> MUON DG02 S02                            OK 1  P2|S02|DG02|...|đang mượn|phi 0
+> MUON DG03 S02                            ERR HET_SACH sách S02 đã hết bản
+> DATTRUOC DG03 S02                        OK 1  vi tri 1
+> TUA 20                                   OK 1  2026-12-06
+> QUAHAN                                   OK 3  DG01|Nguyễn Hoàng Anh|1|12000  (và DG02, DG04)
+> TRA DG01 S02                             OK 1  P1|S02|DG01|...|đã trả|phi 12000
+\end{lstlisting}
+Đoạn nhật ký tương ứng cho thấy ba cảnh báo quá hạn (mỗi phiếu đúng một dòng)
+rồi thông báo cho người đặt trước:
+
+\begin{lstlisting}[language={}, basicstyle=\ttfamily\scriptsize\color{daunavy}]
+10:41:20 [CANHBAO] P1 quá hạn 6 ngày: DG01 chưa trả S02
+10:41:20 [CANHBAO] P2 quá hạn 6 ngày: DG02 chưa trả S02
+10:41:20 [CANHBAO] P3 quá hạn 6 ngày: DG04 chưa trả S09
+10:41:22 [TRA] P1 DG01 trả S02, phí 12000
+10:41:22 [THONGBAO] báo DG03: sách S02 đã có lại
+\end{lstlisting}

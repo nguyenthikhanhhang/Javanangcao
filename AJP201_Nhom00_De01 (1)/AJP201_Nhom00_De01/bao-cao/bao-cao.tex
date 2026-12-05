@@ -1,0 +1,69 @@
+% !TEX program = xelatex
+% =====================================================================
+%  BÁO CÁO KẾT THÚC HỌC PHẦN AJP201, ĐỀ TÀI 01: QUẢN LÝ THƯ VIỆN SÁCH MINI
+%  Khung tài liệu: mẫu báo cáo DAU (styles/dau.sty, không sửa).
+%  Build:  latexmk -xelatex bao-cao.tex
+% =====================================================================
+\documentclass[11pt, a4paper, oneside]{book}
+\input{styles/settings}
+
+% ---- Tinh chỉnh cho báo cáo 8 đến 12 trang (không sửa dau.sty) -------
+\linespread{1.05}
+\usepackage{etoolbox}
+\usepackage{needspace}
+\usepackage{enumitem}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.16}
+\usetikzlibrary{fit, backgrounds}
+% Chương nối tiếp nhau, không ngắt trang, tiêu đề gọn
+\makeatletter
+\patchcmd{\chapter}{\if@openright\cleardoublepage\else\clearpage\fi}{\par\addvspace{10pt}}{}{\@latex@error{patch chapter failed}{}}
+\makeatother
+\pretocmd{\chapter}{\needspace{9\baselineskip}}{}{}
+\titleformat{\chapter}[hang]
+  {\sffamily\bfseries\color{daumaroon}\LARGE}{\thechapter.}{0.5em}{}
+  [{\color{daugold}\titlerule[1.6pt]}]
+\titlespacing*{\chapter}{0pt}{0pt}{10pt}
+\titleformat{\section}{\sffamily\large\bfseries\color{daumaroon}}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\sffamily\normalsize\bfseries\color{daunavy}}{\thesubsection}{0.6em}{}
+\titlespacing*{\section}{0pt}{10pt plus 2pt}{4pt}
+\titlespacing*{\subsection}{0pt}{6pt plus 2pt}{2pt}
+\lstset{numbers=none, basicstyle=\ttfamily\footnotesize\color{daunavy}, xleftmargin=8pt,
+        framexleftmargin=8pt, aboveskip=5pt, belowskip=3pt, language=Java}
+\setlength{\parskip}{4pt plus 1pt}
+\renewcommand{\arraystretch}{1.15}
+
+% ---- Thông tin báo cáo ----------------------------------------------
+\crname{BÁO CÁO AJP201 \textperiodcentered{} ĐỀ TÀI 01}
+\cmonhoc{Học phần AJP201 \textperiodcentered{} Đề tài 01}
+\ctname{QUẢN LÝ THƯ VIỆN SÁCH MINI\\MÁY CHỦ TCP ĐA LUỒNG NHIỀU MÁY KHÁCH}
+\cstuname{Nguyễn Thị Khánh Hằng}
+\cmssv{2251220249}
+\clopsv{[Lớp]}
+\csCouncil{Công nghệ thông tin}
+\csSupervise{TS. Đỗ Phúc Hảo}
+\cttime{2026}
+\csdeptname{KHOA CÔNG NGHỆ THÔNG TIN}
+\csplace{Đà Nẵng}
+
+\begin{document}
+\coverpage
+\frontmatter
+\dauPageStyle
+\input{chuong/00-loi-cam-on}
+\clearpage
+\setcounter{tocdepth}{1}
+\tableofcontents
+\clearpage
+\mainmatter
+\dauPageStyle
+
+\input{chuong/01-bai-toan}
+\input{chuong/02-thiet-ke}
+\input{chuong/03-ky-thuat}
+\input{chuong/04-thi-nghiem}
+\input{chuong/05-phan-cong}
+\input{chuong/06-han-che}
+\input{chuong/07-ket-luan}
+
+\end{document}

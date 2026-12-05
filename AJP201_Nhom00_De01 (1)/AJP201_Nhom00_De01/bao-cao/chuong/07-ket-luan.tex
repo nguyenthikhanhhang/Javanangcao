@@ -1,0 +1,50 @@
+\chapter{Kết luận}
+\label{ch:ketluan}
+
+\section{Kết quả đạt được}
+
+Em đã hoàn thành đủ bảy chức năng bắt buộc của Đề 01 và một phần chức năng mở
+rộng. Ứng dụng gồm máy chủ TCP đa luồng và máy khách dòng lệnh, giao thức văn
+bản 14 lệnh, dữ liệu lưu CSV, nhật ký an toàn luồng và luồng nền quét phiếu quá
+hạn. Về kỹ thuật, các yêu cầu bắt buộc đều có mặt đúng chỗ: \code{Map} theo mã
+sách, \code{List} phiếu, \code{Comparator}, \code{groupingBy}, \code{record},
+\code{java.time}, \code{ScheduledExecutorService}, \code{ServerSocket} đa luồng và
+\code{synchronized} trên phiếu mượn, cùng \code{enum}, ngoại lệ tự định nghĩa và
+\code{try-with-resources}.
+
+Về độ đúng, bộ kiểm thử 26 phép kiểm đều đạt. Thí nghiệm đối chứng cho thấy bỏ
+khoá theo sách thì mượn vượt số bản (5/2000 vòng, có vòng 14 người cùng mượn một
+cuốn một bản), còn có khoá thì 0/2000 vòng. Với 50 máy khách TCP thật, cả 300
+vòng đều có đúng một người mượn được. Thông lượng đạt khoảng 22.000 yêu cầu mỗi
+giây trên máy một lõi, độ trễ P95 dưới 3 ms đến 16 khách.
+
+\section{Bài học}
+
+\begin{itemize}[leftmargin=1.4em, itemsep=2pt]
+\item Lỗi tranh chấp \emph{hiếm nhưng có thật}: không khoá vẫn đúng ở phần lớn
+các vòng. Muốn tin một đoạn mã đồng thời đúng thì phải lập luận về vùng găng và
+thứ tự khoá, rồi kiểm bằng nhiều vòng lặp, không thể dựa vào một lần chạy thử.
+\item Khoá hạt mịn (theo sách) tốt hơn khoá thô (cả thư viện) vì các sách khác
+nhau không chặn nhau, và chỉ cần giữ thứ tự khoá cố định để tránh khoá chết.
+\item Tác vụ định kỳ phải tự bắt ngoại lệ, nếu không bộ lập lịch dừng im lặng.
+\item Tách \code{GiaoThuc} khỏi socket giúp kiểm thử logic mà không cần mạng, rồi
+chỉ cần vài phép kiểm thêm cho tầng TCP.
+\end{itemize}
+
+\section{Hướng phát triển}
+
+Các hướng cụ thể đã nêu ở Chương~\ref{ch:hanche}: giữ chỗ khi đặt trước và đẩy
+thông báo tới đúng máy khách, bộ đếm cộng dồn cho thống kê, mô hình nhập xuất
+không chặn hoặc luồng ảo để tăng số khách đồng thời, và đo lại trên máy nhiều
+lõi. Ngoài ra có thể thêm xác thực độc giả và thay CSV bằng cơ sở dữ liệu khi
+quy mô lớn lên.
+
+\begin{thebibliography}{9}
+\addcontentsline{toc}{chapter}{Tài liệu tham khảo}
+\bibitem{goetz} B.~Goetz, T.~Peierls, J.~Bloch, J.~Bowbeer, D.~Holmes, D.~Lea.
+\emph{Java Concurrency in Practice}. Addison-Wesley, 2006.
+\bibitem{oracle} Oracle. \emph{Java SE 21 API Specification}: \code{java.util.concurrent},
+\code{java.net}, \code{java.time}. docs.oracle.com/en/java/javase/21.
+\bibitem{giaotrinh} Đỗ Phúc Hảo. \emph{Giáo trình và slide học phần Lập trình Java nâng cao
+(AJP201)}, chương 1--6. Trường Đại học Kiến trúc Đà Nẵng, 2026.
+\end{thebibliography}

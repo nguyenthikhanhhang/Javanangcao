@@ -1,0 +1,34 @@
+\chapter{Hạn chế và hướng mở rộng}
+\label{ch:hanche}
+
+\section{Hạn chế đã biết}
+
+\begin{itemize}[leftmargin=1.4em, itemsep=2pt]
+\item \textbf{Mất dữ liệu khi tắt đột ngột.} Dữ liệu lưu khi máy chủ tắt bình
+thường và mỗi 30 giây. Nếu tiến trình bị giết cứng (\code{kill -9}, mất điện),
+tối đa 30 giây thao tác gần nhất có thể mất. Nhật ký thì được ghi ngay từng
+dòng.
+\item \textbf{Thống kê sao chép lịch sử.} \code{topMuon} chụp bản sao cả danh
+sách phiếu ($O(n)$) mỗi lần gọi; với hàng trăm nghìn phiếu cần chuyển sang bộ
+đếm cộng dồn theo sách.
+\item \textbf{Bảng khoá không dọn.} \code{khoaSach} giữ một đối tượng khoá cho
+mỗi mã sách từng được mượn; số này bị chặn bởi số đầu sách nên chấp nhận được,
+nhưng nếu xoá sách thì phải xoá khoá tương ứng.
+\item \textbf{Đặt trước chưa giữ chỗ.} Chỉ xếp hàng và thông báo qua nhật ký;
+chưa gửi thông báo thẳng tới máy khách và chưa chặn người khác mượn chen.
+\item \textbf{Giao thức đơn giản.} Dấu \code{|} trong tiêu đề sách làm hỏng việc
+phân tách trường của một dòng phản hồi; chưa có xác thực; một kết nối chiếm
+một luồng nên 100 khách đồng thời là trần của cấu hình hiện tại.
+\item \textbf{Phạm vi đo.} Mọi số đo lấy trên máy một lõi, máy khách và máy chủ
+chung máy, mỗi thí nghiệm chạy một lần. Chưa có kết quả trên máy nhiều lõi
+hoặc qua mạng thật.
+\end{itemize}
+
+\section{Hướng mở rộng}
+
+Chuyển \code{DATTRUOC} thành giữ chỗ (đánh dấu bản dành riêng, hết hạn sau một
+khoảng thời gian bằng \code{ScheduledFuture}) và đẩy thông báo tới đúng kết nối
+của độc giả. Thay bộ nhớ \code{List} phiếu bằng bộ đếm cộng dồn để \code{TOP}
+chạy $O(\log n)$. Thay mô hình một luồng một kết nối bằng \code{java.nio} hoặc
+luồng ảo (Java 21) để nâng số khách đồng thời. Thêm kiểm thử trên máy nhiều lõi
+để đo lại tỷ lệ lỗi của cấu hình không khoá.

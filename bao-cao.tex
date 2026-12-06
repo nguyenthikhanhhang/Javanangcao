@@ -1,0 +1,102 @@
+% !TEX program = xelatex
+% =====================================================================
+%  BÁO CÁO KẾT THÚC HỌC PHẦN AJP201, ĐỀ TÀI 01: QUẢN LÝ THƯ VIỆN SÁCH MINI
+%  Khung tài liệu: mẫu báo cáo DAU (styles/dau.sty, không sửa).
+%  Build:  latexmk -xelatex bao-cao.tex
+% =====================================================================
+\documentclass[13pt, a4paper, oneside]{extbook}
+\input{styles/settings}
+
+% ---- Tinh chỉnh trình bày toàn văn ----------------------------------
+% Khổ A4, lề đóng quyển và lề còn lại theo bố cục báo cáo sinh viên.
+\geometry{a4paper, left=3cm, right=2cm, top=2cm, bottom=2cm,
+          headheight=27pt, headsep=0.45cm, footskip=1.0cm}
+
+% Phông serif gần Times New Roman, hỗ trợ tiếng Việt; giữ Noto Sans cho tiêu đề.
+\usepackage{setspace}
+\setmainfont{Tinos}[Ligatures=TeX]
+\setstretch{1.25}
+\setlength{\parindent}{1cm}
+\setlength{\parskip}{6pt plus 1pt minus 1pt}
+\setlength{\emergencystretch}{3em}
+\raggedbottom
+\clubpenalty=10000
+\widowpenalty=10000
+\displaywidowpenalty=10000
+
+\usepackage{etoolbox}
+\usepackage{needspace}
+\usepackage{enumitem}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usetikzlibrary{fit, backgrounds}
+
+% Mỗi chương bắt đầu ở trang mới; giữ tiêu đề chương đi cùng phần nội dung.
+\pretocmd{\chapter}{\Needspace{10\baselineskip}}{}{}
+\titleformat{\chapter}[display]
+  {\sffamily\bfseries}
+  {\flushright\fontsize{44}{46}\selectfont\color{daugold}\thechapter}
+  {0pt}
+  {\color{daumaroon}\Huge\filright}
+  [\vspace{3pt}{\color{daugold}\titlerule[1.8pt]}]
+\titlespacing*{\chapter}{0pt}{0pt}{14pt}
+\titleformat{\section}
+  {\sffamily\Large\bfseries\color{daumaroon}}{\thesection}{0.6em}{}
+\titleformat{\subsection}
+  {\sffamily\large\bfseries\color{daunavy}}{\thesubsection}{0.6em}{}
+\titleformat{\subsubsection}
+  {\sffamily\normalsize\bfseries\color{gray700}}{\thesubsubsection}{0.6em}{}
+\titlespacing*{\section}{0pt}{12pt plus 2pt}{5pt}
+\titlespacing*{\subsection}{0pt}{8pt plus 2pt}{3pt}
+\titlespacing*{\subsubsection}{0pt}{6pt plus 1pt}{2pt}
+
+% Danh sách và bảng có khoảng cách đều, tránh dồn chữ.
+\setlist{topsep=4pt,itemsep=2pt,parsep=2pt,partopsep=0pt}
+\renewcommand{\arraystretch}{1.2}
+\setlength{\tabcolsep}{5pt}
+\lstset{numbers=none, basicstyle=\ttfamily\footnotesize\color{daunavy},
+        xleftmargin=8pt, framexleftmargin=8pt, aboveskip=6pt,
+        belowskip=4pt, language=Java}
+
+% ---- Thông tin báo cáo ----------------------------------------------
+\crname{BÁO CÁO GIỮA KỲ}
+\cmonhoc{Mã học phần AJP20101 \textperiodcentered{} Đề tài 01}
+\ctname{QUẢN LÝ THƯ VIỆN SÁCH MINI\\MÁY CHỦ TCP ĐA LUỒNG NHIỀU MÁY KHÁCH}
+\cstuname{Nguyễn Thị Khánh Hằng}
+\cmssv{2251220249}
+\clopsv{24CT1}
+\csCouncil{Công nghệ thông tin}
+\csSupervise{TS. Đỗ Phúc Hảo}
+\cttime{2026}
+\csdeptname{KHOA CÔNG NGHỆ THÔNG TIN}
+\csplace{Đà Nẵng}
+
+\begin{document}
+\input{chuong/bia}
+\frontmatter
+\dauPageStyle
+\input{chuong/00-loi-cam-on}
+\clearpage
+\setcounter{tocdepth}{1}
+\tableofcontents
+\clearpage
+\addcontentsline{toc}{chapter}{Danh sách hình vẽ}
+\listoffigures
+\clearpage
+\addcontentsline{toc}{chapter}{Danh sách bảng}
+\listoftables
+\clearpage
+\mainmatter
+\dauPageStyle
+
+\input{chuong/01-bai-toan}
+\input{chuong/01b-co-so}
+\input{chuong/02-thiet-ke}
+\input{chuong/03-ky-thuat}
+\input{chuong/04-thi-nghiem}
+\input{chuong/05-phan-cong}
+\input{chuong/06-han-che}
+\input{chuong/07-ket-luan}
+\input{chuong/08-phu-luc}
+
+\end{document}
